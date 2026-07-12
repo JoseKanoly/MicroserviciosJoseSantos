@@ -1,6 +1,11 @@
 @Api.Ordenes_HostAddress = http://localhost:5097
 
-GET {{Api.Ordenes_HostAddress}}/weatherforecast/
-Accept: application/json
+POST {{Api.Ordenes_HostAddress}}/api/ordenes/productos
+Content-Type: application/json
+
+{
+	"nombreProducto": "Laptop HP",
+	"cantidad": 5
+}
 
 ###
