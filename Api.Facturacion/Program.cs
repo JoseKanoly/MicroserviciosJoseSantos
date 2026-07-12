@@ -1,41 +1,34 @@
+using Api.Facturacion.Data;
+using Api.Facturacion.Services;
+using Azure.Messaging.ServiceBus;
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddDbContext<FacturacionDbContext>(options =>
+{
+    var connectionString = builder.Configuration.GetConnectionString("bdfacturaciones")
+        ?? throw new InvalidOperationException("La cadena de conexión 'bdfacturaciones' no está configurada.");
+
+    options.UseNpgsql(connectionString);
+});
+
+builder.Services.AddSingleton<ServiceBusClient>(_ =>
+{
+    var connectionString = builder.Configuration.GetConnectionString("servicebus")
+        ?? throw new InvalidOperationException("La cadena de conexión 'servicebus' no está configurada.");
+
+    return new ServiceBusClient(connectionString);
+});
+
+builder.Services.AddHostedService<ProcesarProductosOrdenesService>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+using (var scope = app.Services.CreateScope())
 {
-    app.MapOpenApi();
+    var db = scope.ServiceProvider.GetRequiredService<FacturacionDbContext>();
+    db.Database.EnsureCreated();
 }
-
-app.UseHttpsRedirection();
-
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

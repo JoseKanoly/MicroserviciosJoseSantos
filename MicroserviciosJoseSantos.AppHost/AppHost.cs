@@ -1,5 +1,14 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
+var serviceBus = builder
+    .AddAzureServiceBus("servicebus")
+    .RunAsEmulator();
+
+serviceBus.AddServiceBusQueue("productos-ordenes", "productos-ordenes");
+serviceBus.AddServiceBusQueue("productos-procesados", "productos-procesados");
+
+builder.AddAsbEmulatorUi("asb-ui", serviceBus);
+
 var postgres = builder
     .AddPostgres("postgres")
     .WithLifetime(ContainerLifetime.Persistent)
@@ -10,14 +19,16 @@ var bdFacturaciones = postgres.AddDatabase("bdfacturaciones");
 
 builder
     .AddProject<Projects.Api_Facturacion>("api-facturacion")
+    .WithReference(serviceBus)
+    .WaitFor(serviceBus)
     .WithReference(bdFacturaciones)
-    .WaitFor(bdFacturaciones)
-    .WithExternalHttpEndpoints();
+    .WaitFor(bdFacturaciones);
 
 builder
     .AddProject<Projects.Api_Ordenes>("api-ordenes")
+    .WithReference(serviceBus)
+    .WaitFor(serviceBus)
     .WithReference(bdOrdenes)
-    .WaitFor(bdOrdenes)
-    .WithExternalHttpEndpoints();
+    .WaitFor(bdOrdenes);
 
 builder.Build().Run();

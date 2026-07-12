@@ -4,8 +4,8 @@ POST {{Api.Ordenes_HostAddress}}/api/ordenes/productos
 Content-Type: application/json
 
 {
-	"nombreProducto": "Laptop HP",
-	"cantidad": 5
+	"nombreProducto": "Laptop Acer",
+	"cantidad": 1
 }
 
 ###

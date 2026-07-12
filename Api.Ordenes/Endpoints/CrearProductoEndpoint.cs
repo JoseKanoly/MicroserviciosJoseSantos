@@ -1,5 +1,6 @@
 using Api.Ordenes.Data;
 using Api.Ordenes.Models;
+using Azure.Messaging.ServiceBus;
 using FastEndpoints;
 
 namespace Api.Ordenes.Endpoints;
@@ -7,10 +8,12 @@ namespace Api.Ordenes.Endpoints;
 public sealed class CrearProductoEndpoint : Endpoint<CrearProductoRequest, ProductoOrdenResponse>
 {
     private readonly OrdenesDbContext _db;
+    private readonly ServiceBusClient _serviceBusClient;
 
-    public CrearProductoEndpoint(OrdenesDbContext db)
+    public CrearProductoEndpoint(OrdenesDbContext db, ServiceBusClient serviceBusClient)
     {
         _db = db;
+        _serviceBusClient = serviceBusClient;
     }
 
     public override void Configure()
@@ -36,18 +39,37 @@ public sealed class CrearProductoEndpoint : Endpoint<CrearProductoRequest, Produ
             NombreProducto = req.NombreProducto.Trim(),
             Cantidad = req.Cantidad,
             Estado = "Pendiente",
-            FechaCreacion = DateTime.UtcNow
+            FechaCreacion = DateTime.UtcNow,
+            FechaModificacion = DateTime.UtcNow
         };
 
         _db.ProductosOrdenes.Add(producto);
         await _db.SaveChangesAsync(ct);
+
+        await using var sender = _serviceBusClient.CreateSender("productos-ordenes");
+        var message = new ServiceBusMessage(BinaryData.FromObjectAsJson(new
+        {
+            producto.Id,
+            producto.NombreProducto,
+            producto.Cantidad,
+            producto.Estado,
+            producto.FechaCreacion,
+            producto.FechaModificacion
+        }))
+        {
+            ContentType = "application/json",
+            Subject = "ProductoOrdenCreado"
+        };
+
+        await sender.SendMessageAsync(message, ct);
 
         var response = new ProductoOrdenResponse(
             producto.Id,
             producto.NombreProducto,
             producto.Cantidad,
             producto.Estado,
-            producto.FechaCreacion);
+            producto.FechaCreacion,
+            producto.FechaModificacion);
 
         await HttpContext.Response.SendAsync(response, StatusCodes.Status201Created, null, ct);
     }
@@ -60,4 +82,4 @@ public sealed class CrearProductoRequest
     public int Cantidad { get; set; }
 }
 
-public sealed record ProductoOrdenResponse(int Id, string NombreProducto, int Cantidad, string Estado, DateTime FechaCreacion);
+public sealed record ProductoOrdenResponse(int Id, string NombreProducto, int Cantidad, string Estado, DateTime FechaCreacion, DateTime FechaModificacion);

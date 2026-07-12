@@ -11,4 +11,6 @@ public class ProductoOrden
     public string Estado { get; set; } = "Pendiente";
 
     public DateTime FechaCreacion { get; set; } = DateTime.UtcNow;
+
+    public DateTime FechaModificacion { get; set; } = DateTime.UtcNow;
 }

@@ -22,6 +22,7 @@ public class OrdenesDbContext : DbContext
             entity.Property(x => x.Cantidad).IsRequired();
             entity.Property(x => x.Estado).IsRequired().HasMaxLength(50);
             entity.Property(x => x.FechaCreacion).IsRequired();
+            entity.Property(x => x.FechaModificacion).IsRequired();
         });
     }
 }
